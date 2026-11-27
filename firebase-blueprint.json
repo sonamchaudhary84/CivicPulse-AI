@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Registered citizen or municipal administrator profile stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "User full name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address.",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "mobile": {
+          "type": "string",
+          "description": "User mobile phone number.",
+          "minLength": 10,
+          "maxLength": 25
+        },
+        "role": {
+          "type": "string",
+          "enum": ["citizen", "admin"],
+          "description": "Role assigned strictly by server/admin tooling; public registration always creates citizen."
+        },
+        "ward": {
+          "type": "string",
+          "description": "Municipal ward or zone label.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was last updated."
+        }
+      },
+      "required": ["uid", "fullName", "email", "mobile", "role", "createdAt", "updatedAt"]
+    },
+    "Complaint": {
+      "title": "Complaint",
+      "description": "Citizen-submitted civic issue report with geolocation and Cloudinary image URL.",
+      "type": "object",
+      "properties": {
+        "complaintId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "citizenName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 180
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Pothole",
+            "Garbage",
+            "Road Damage",
+            "Streetlight",
+            "Water Leakage",
+            "Drainage",
+            "Public Infrastructure",
+            "Other"
+          ]
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "latitude": {
+          "type": "number"
+        },
+        "longitude": {
+          "type": "number"
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300
+        },
+        "ward": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Submitted", "Under Review", "Assigned", "In Progress", "Resolved", "Rejected"]
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "adminNotes": {
+          "type": "array",
+          "description": "Bounded list of up to 50 internal administrative remarks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "complaintId",
+        "userId",
+        "citizenName",
+        "title",
+        "description",
+        "category",
+        "imageUrl",
+        "latitude",
+        "longitude",
+        "address",
+        "priority",
+        "status",
+        "department",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StatusHistory": {
+      "title": "StatusHistory",
+      "description": "Immutable audit trail entry for every complaint status transition.",
+      "type": "object",
+      "properties": {
+        "historyId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "complaintId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "previousStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "newStatus": {
+          "type": "string",
+          "enum": ["Submitted", "Under Review", "Assigned", "In Progress", "Resolved", "Rejected"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "remarks": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "historyId",
+        "complaintId",
+        "userId",
+        "previousStatus",
+        "newStatus",
+        "updatedBy",
+        "updatedByName",
+        "remarks",
+        "timestamp"
+      ]
+    },
+    "Prediction": {
+      "title": "Prediction",
+      "description": "AI/ML inference prediction record generated when external ML service is connected.",
+      "type": "object",
+      "properties": {
+        "predictionId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "complaintId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "predictedCategory": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "confidence": {
+          "type": "number"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Critical"]
+        },
+        "recommendedDepartment": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "analyzedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "predictionId",
+        "complaintId",
+        "userId",
+        "predictedCategory",
+        "confidence",
+        "severity",
+        "recommendedDepartment",
+        "analyzedAt"
+      ]
+    },
+    "DuplicateCheck": {
+      "title": "DuplicateCheck",
+      "description": "Geospatial/visual duplicate complaint detection candidate record.",
+      "type": "object",
+      "properties": {
+        "checkId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "complaintId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "possibleDuplicateId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "similarityScore": {
+          "type": "number"
+        },
+        "reviewStatus": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "dismissed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "checkId",
+        "complaintId",
+        "userId",
+        "possibleDuplicateId",
+        "similarityScore",
+        "reviewStatus",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles containing role and contact PII; readable only by owner or admin."
+    },
+    "/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/Complaint" },
+      "description": "Primary civic issue complaints collection."
+    },
+    "/status_history/{historyId}": {
+      "schema": { "$ref": "#/entities/StatusHistory" },
+      "description": "Immutable complaint status transition audit log."
+    },
+    "/predictions/{predictionId}": {
+      "schema": { "$ref": "#/entities/Prediction" },
+      "description": "AI/ML analysis predictions linked to complaints."
+    },
+    "/duplicate_checks/{checkId}": {
+      "schema": { "$ref": "#/entities/DuplicateCheck" },
+      "description": "Potential duplicate complaint links linked to complaints."
+    }
+  }
+}

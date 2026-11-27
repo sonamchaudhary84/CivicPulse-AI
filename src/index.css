@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy: #183153;
+  --color-teal: #168C85;
+  --color-page-bg: #F5F7FA;
+  --color-ink: #263445;
+  --color-muted: #718096;
+  --color-border-hairline: #E3E8EF;
+  --color-critical: #D94848;
+  --color-high: #E58B35;
+  --color-medium: #D6A83E;
+  --color-resolved: #27845B;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #263445;
+    background-color: #F5F7FA;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure Leaflet map controls and tiles sit properly inside Tailwind layouts */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+}
+
+.civic-map-pin {
+  background: transparent;
+  border: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

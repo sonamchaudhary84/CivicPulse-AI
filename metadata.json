@@ -1,0 +1,8 @@
+{
+  "name": "CivicPulse AI",
+  "description": "Intelligent Civic Issue Management System for citizen reporting and municipal operations.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

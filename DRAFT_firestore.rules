@@ -1,0 +1,305 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data, uid) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'mobile', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'email', 'mobile', 'role', 'ward', 'createdAt', 'updatedAt']) &&
+        data.uid is string && isValidId(data.uid) && data.uid == uid &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.mobile is string && data.mobile.size() >= 10 && data.mobile.size() <= 25 &&
+        data.role is string && data.role in ['citizen', 'admin'] &&
+        (!('ward' in data) || (data.ward is string && data.ward.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminNote(note) {
+      return note is map &&
+        note.keys().hasAll(['id', 'author', 'createdAt', 'text']) &&
+        note.keys().hasOnly(['id', 'author', 'createdAt', 'text']) &&
+        note.id is string && note.id.size() >= 1 && note.id.size() <= 64 &&
+        note.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        note.author is string && note.author.size() >= 1 && note.author.size() <= 120 &&
+        note.createdAt is string && note.createdAt.size() >= 4 && note.createdAt.size() <= 40 &&
+        note.text is string && note.text.size() >= 1 && note.text.size() <= 1000;
+    }
+
+    function isValidAdminNotes(notes) {
+      return notes is list &&
+        notes.size() <= 50 &&
+        (notes.size() < 1 || isValidAdminNote(notes[0])) &&
+        (notes.size() < 2 || isValidAdminNote(notes[1])) &&
+        (notes.size() < 3 || isValidAdminNote(notes[2])) &&
+        (notes.size() < 4 || isValidAdminNote(notes[3])) &&
+        (notes.size() < 5 || isValidAdminNote(notes[notes.size() - 1]));
+    }
+
+    function isValidComplaint(data, complaintId) {
+      return data.keys().hasAll([
+          'complaintId', 'userId', 'citizenName', 'title', 'description',
+          'category', 'imageUrl', 'latitude', 'longitude', 'address',
+          'priority', 'status', 'department', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'complaintId', 'userId', 'citizenName', 'title', 'description',
+          'category', 'imageUrl', 'latitude', 'longitude', 'address',
+          'ward', 'priority', 'status', 'department', 'adminNotes',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.complaintId is string && isValidId(data.complaintId) &&
+        data.complaintId == complaintId &&
+        data.complaintId.size() >= 4 && data.complaintId.size() <= 64 &&
+        data.userId is string && isValidId(data.userId) &&
+        data.citizenName is string && data.citizenName.size() >= 1 && data.citizenName.size() <= 120 &&
+        data.title is string && data.title.size() >= 5 && data.title.size() <= 180 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        data.category is string && data.category in [
+          'Pothole', 'Garbage', 'Road Damage', 'Streetlight',
+          'Water Leakage', 'Drainage', 'Public Infrastructure', 'Other'
+        ] &&
+        data.imageUrl is string && data.imageUrl.size() >= 8 && data.imageUrl.size() <= 1000 &&
+        data.imageUrl.matches('^https://.*') &&
+        (data.latitude is int || data.latitude is float) && data.latitude >= -90 && data.latitude <= 90 &&
+        (data.longitude is int || data.longitude is float) && data.longitude >= -180 && data.longitude <= 180 &&
+        data.address is string && data.address.size() >= 5 && data.address.size() <= 300 &&
+        (!('ward' in data) || (data.ward is string && data.ward.size() <= 120)) &&
+        data.priority is string && data.priority in ['Low', 'Medium', 'High', 'Critical'] &&
+        data.status is string && data.status in [
+          'Submitted', 'Under Review', 'Assigned', 'In Progress', 'Resolved', 'Rejected'
+        ] &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 120 &&
+        (!('adminNotes' in data) || isValidAdminNotes(data.adminNotes)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStatusHistory(data, historyId) {
+      return data.keys().hasAll([
+          'historyId', 'complaintId', 'userId', 'previousStatus',
+          'newStatus', 'updatedBy', 'updatedByName', 'remarks', 'timestamp'
+        ]) &&
+        data.keys().hasOnly([
+          'historyId', 'complaintId', 'userId', 'previousStatus',
+          'newStatus', 'updatedBy', 'updatedByName', 'remarks', 'timestamp'
+        ]) &&
+        data.historyId is string && isValidId(data.historyId) &&
+        data.historyId == historyId && data.historyId.size() >= 4 &&
+        data.complaintId is string && isValidId(data.complaintId) &&
+        data.complaintId.size() >= 4 && data.complaintId.size() <= 64 &&
+        data.userId is string && isValidId(data.userId) &&
+        data.previousStatus is string && data.previousStatus.size() >= 1 && data.previousStatus.size() <= 40 &&
+        data.newStatus is string && data.newStatus in [
+          'Submitted', 'Under Review', 'Assigned', 'In Progress', 'Resolved', 'Rejected'
+        ] &&
+        data.updatedBy is string && isValidId(data.updatedBy) &&
+        data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 120 &&
+        data.remarks is string && data.remarks.size() <= 500 &&
+        data.timestamp is timestamp;
+    }
+
+    function isValidPrediction(data, predictionId) {
+      return data.keys().hasAll([
+          'predictionId', 'complaintId', 'userId', 'predictedCategory',
+          'confidence', 'severity', 'recommendedDepartment', 'analyzedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'predictionId', 'complaintId', 'userId', 'predictedCategory',
+          'confidence', 'severity', 'recommendedDepartment', 'analyzedAt'
+        ]) &&
+        data.predictionId is string && isValidId(data.predictionId) &&
+        data.predictionId == predictionId && data.predictionId.size() >= 4 &&
+        data.complaintId is string && isValidId(data.complaintId) &&
+        data.complaintId.size() >= 4 && data.complaintId.size() <= 64 &&
+        data.userId is string && isValidId(data.userId) &&
+        data.predictedCategory is string && data.predictedCategory.size() >= 2 && data.predictedCategory.size() <= 80 &&
+        (data.confidence is int || data.confidence is float) && data.confidence >= 0 && data.confidence <= 100 &&
+        data.severity is string && data.severity in ['Low', 'Medium', 'High', 'Critical'] &&
+        data.recommendedDepartment is string && data.recommendedDepartment.size() >= 2 && data.recommendedDepartment.size() <= 120 &&
+        data.analyzedAt is timestamp;
+    }
+
+    function isValidDuplicateCheck(data, checkId) {
+      return data.keys().hasAll([
+          'checkId', 'complaintId', 'userId', 'possibleDuplicateId',
+          'similarityScore', 'reviewStatus', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'checkId', 'complaintId', 'userId', 'possibleDuplicateId',
+          'similarityScore', 'reviewStatus', 'createdAt'
+        ]) &&
+        data.checkId is string && isValidId(data.checkId) &&
+        data.checkId == checkId && data.checkId.size() >= 4 &&
+        data.complaintId is string && isValidId(data.complaintId) &&
+        data.complaintId.size() >= 4 && data.complaintId.size() <= 64 &&
+        data.userId is string && isValidId(data.userId) &&
+        data.possibleDuplicateId is string && isValidId(data.possibleDuplicateId) &&
+        data.possibleDuplicateId.size() >= 4 && data.possibleDuplicateId.size() <= 64 &&
+        (data.similarityScore is int || data.similarityScore is float) && data.similarityScore >= 0 && data.similarityScore <= 1 &&
+        data.reviewStatus is string && data.reviewStatus in ['pending', 'confirmed', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isSignedIn() && isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        isValidUser(incoming(), uid) &&
+        incoming().role == 'citizen' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidUser(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            request.auth.uid == uid &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'ward', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'ward', 'role', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /complaints/{complaintId} {
+      allow get: if isSignedIn() && isValidId(complaintId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(complaintId) &&
+        isValidComplaint(incoming(), complaintId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'Submitted' &&
+        incoming().priority == 'Medium' &&
+        incoming().department == 'Unassigned' &&
+        (!('adminNotes' in incoming()) || incoming().adminNotes.size() == 0) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(complaintId) &&
+        isValidComplaint(incoming(), complaintId) &&
+        isAdmin() &&
+        incoming().complaintId == existing().complaintId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'priority', 'department', 'adminNotes', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /status_history/{historyId} {
+      allow get: if isSignedIn() && isValidId(historyId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(historyId) &&
+        isValidStatusHistory(incoming(), historyId) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().timestamp == request.time &&
+        (
+          (
+            incoming().userId == request.auth.uid &&
+            incoming().previousStatus == 'None' &&
+            incoming().newStatus == 'Submitted' &&
+            existsAfter(/databases/$(database)/documents/complaints/$(incoming().complaintId)) &&
+            getAfter(/databases/$(database)/documents/complaints/$(incoming().complaintId)).data.userId == request.auth.uid
+          ) ||
+          (
+            isAdmin() &&
+            exists(/databases/$(database)/documents/complaints/$(incoming().complaintId)) &&
+            get(/databases/$(database)/documents/complaints/$(incoming().complaintId)).data.userId == incoming().userId
+          )
+        );
+      allow update, delete: if false;
+    }
+
+    match /predictions/{predictionId} {
+      allow get: if isSignedIn() && isValidId(predictionId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(predictionId) &&
+        isValidPrediction(incoming(), predictionId) &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/complaints/$(incoming().complaintId)) &&
+        get(/databases/$(database)/documents/complaints/$(incoming().complaintId)).data.userId == incoming().userId &&
+        incoming().analyzedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(predictionId) &&
+        isValidPrediction(incoming(), predictionId) &&
+        isAdmin() &&
+        incoming().predictionId == existing().predictionId &&
+        incoming().complaintId == existing().complaintId &&
+        incoming().userId == existing().userId &&
+        incoming().analyzedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'predictedCategory', 'confidence', 'severity', 'recommendedDepartment', 'analyzedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /duplicate_checks/{checkId} {
+      allow get: if isSignedIn() && isValidId(checkId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(checkId) &&
+        isValidDuplicateCheck(incoming(), checkId) &&
+        isAdmin() &&
+        exists(/databases/$(database)/documents/complaints/$(incoming().complaintId)) &&
+        get(/databases/$(database)/documents/complaints/$(incoming().complaintId)).data.userId == incoming().userId &&
+        incoming().createdAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(checkId) &&
+        isValidDuplicateCheck(incoming(), checkId) &&
+        isAdmin() &&
+        incoming().checkId == existing().checkId &&
+        incoming().complaintId == existing().complaintId &&
+        incoming().userId == existing().userId &&
+        incoming().possibleDuplicateId == existing().possibleDuplicateId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'similarityScore', 'reviewStatus'
+        ]);
+      allow delete: if false;
+    }
+  }
+}
